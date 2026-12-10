@@ -1,0 +1,33 @@
+name: Update Taiwan ETF Data
+
+on:
+  schedule:
+    # 台灣時間週一至週五 15:30 自動執行（UTC 07:30）
+    - cron: '30 7 * * 1-5'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-json:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Run ETF fetcher
+        run: python fetch_etf.py
+
+      - name: Commit and push updated etf_data.json
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add etf_data.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Auto-update Taiwan ETF prices & dividends"
+          git push

@@ -7,7 +7,6 @@ import requests
 START_DATE = "2020-01-01"
 OUTPUT_FILE = "etf_data.json"
 
-# 若 etf_data.json 尚無代號清單時使用的備援清單
 DEFAULT_TICKERS = [
     "0050", "0052", "0056", "006208", "00713", "00757",
     "00878", "00892", "00904", "00915", "00919", "00927",
@@ -31,8 +30,7 @@ def load_existing_data(filepath: str) -> dict:
         with open(filepath, "r", encoding="utf-8") as f:
             data = json.load(f)
         return data if isinstance(data, dict) else {}
-    except Exception as e:
-        print(f"讀取 {filepath} 發生錯誤，改用空白結構：{e}")
+    except Exception:
         return {}
 
 
@@ -40,24 +38,21 @@ def extract_tickers(existing_data: dict) -> list[str]:
     tickers = []
     seen = set()
 
-    # 優先從既有 etf_data.json 擷取代號
-    candidate_dicts = []
-    if isinstance(existing_data.get("etfs"), dict):
-        candidate_dicts.append(existing_data["etfs"])
-    if isinstance(existing_data.get("data"), dict):
-        candidate_dicts.append(existing_data["data"])
-
     for key, val in existing_data.items():
         if key not in ("updated_at", "last_updated", "etfs", "data", "meta") and isinstance(val, dict):
-            tickers.append(str(key).strip())
-            seen.add(str(key).strip())
-
-    for d in candidate_dicts:
-        for k in d.keys():
-            code = str(k).strip()
+            code = str(key).strip()
             if code and code not in seen:
                 tickers.append(code)
                 seen.add(code)
+
+    for sub_key in ("etfs", "data"):
+        sub = existing_data.get(sub_key)
+        if isinstance(sub, dict):
+            for k in sub.keys():
+                code = str(k).strip()
+                if code and code not in seen:
+                    tickers.append(code)
+                    seen.add(code)
 
     for code in DEFAULT_TICKERS:
         if code not in seen:
@@ -65,6 +60,41 @@ def extract_tickers(existing_data: dict) -> list[str]:
             seen.add(code)
 
     return tickers
+
+
+def fetch_finmind_dividends(session: requests.Session, code: str) -> list[dict]:
+    """從 FinMind 抓取 2020-01-01 至今的完整台股現金股利與除息日"""
+    url = "https://api.finmindtrade.com/api/v4/data"
+    params = {
+        "dataset": "TaiwanStockDividend",
+        "data_id": code,
+        "start_date": START_DATE,
+    }
+    try:
+        resp = session.get(url, params=params, headers=HEADERS, timeout=15)
+        if resp.status_code != 200:
+            return []
+        payload = resp.json()
+        rows = payload.get("data", [])
+        if not isinstance(rows, list):
+            return []
+
+        divs_map = {}
+        for row in rows:
+            ex_date = str(row.get("CashExDividendTradingDate") or "").strip()
+            cash_div = row.get("CashEarningsDistribution")
+            if not ex_date or len(ex_date) < 10 or cash_div is None:
+                continue
+            try:
+                amt = round(float(cash_div), 4)
+            except (ValueError, TypeError):
+                continue
+            if amt > 0 and ex_date >= START_DATE:
+                divs_map[ex_date[:10]] = amt
+
+        return [{"date": d, "amount": a} for d, a in sorted(divs_map.items())]
+    except Exception:
+        return []
 
 
 def fetch_yahoo_chart(session: requests.Session, symbol: str, start_ts: int, end_ts: int) -> dict | None:
@@ -89,8 +119,7 @@ def fetch_yahoo_chart(session: requests.Session, symbol: str, start_ts: int, end
         return None
 
 
-def fetch_etf_info(session: requests.Session, code: str, start_ts: int, end_ts: int) -> dict | None:
-    # 台股多數為 .TW，少數上櫃為 .TWO
+def fetch_yahoo_info(session: requests.Session, code: str, start_ts: int, end_ts: int) -> dict | None:
     for suffix in (".TW", ".TWO"):
         symbol = f"{code}{suffix}"
         result = fetch_yahoo_chart(session, symbol, start_ts, end_ts)
@@ -121,16 +150,12 @@ def fetch_etf_info(session: requests.Session, code: str, start_ts: int, end_ts: 
                         "amount": round(float(amount), 4),
                     })
 
-        # 依除息日期由舊到新排序
         divs_list.sort(key=lambda x: x["date"])
-
         return {
-            "symbol": symbol,
             "name": meta.get("shortName") or meta.get("longName") or "",
             "price": round(float(price), 2) if price is not None else None,
             "divs": divs_list,
         }
-
     return None
 
 
@@ -143,38 +168,44 @@ def main() -> None:
     tickers = extract_tickers(existing_data)
 
     session = requests.Session()
-    updated_map = {}
+    output_payload = dict(existing_data)
     success_count = 0
 
     for idx, code in enumerate(tickers, start=1):
-        info = fetch_etf_info(session, code, start_ts, end_ts)
         prev_entry = existing_data.get(code) if isinstance(existing_data.get(code), dict) else {}
+        yahoo_info = fetch_yahoo_info(session, code, start_ts, end_ts)
+        finmind_divs = fetch_finmind_dividends(session, code)
 
-        if info and info.get("price") is not None:
-            merged = dict(prev_entry)
-            merged["price"] = info["price"]
-            merged["divs"] = info["divs"]
-            if info.get("name") and not merged.get("name"):
-                merged["name"] = info["name"]
-            updated_map[code] = merged
+        # 合併 FinMind 與 Yahoo 的除息紀錄（以日期為鍵去重，確保 2020 至今不漏）
+        merged_divs = {}
+        if yahoo_info:
+            for item in yahoo_info.get("divs", []):
+                merged_divs[item["date"]] = item["amount"]
+        for item in finmind_divs:
+            merged_divs[item["date"]] = item["amount"]
+
+        final_divs = [{"date": d, "amount": a} for d, a in sorted(merged_divs.items())]
+
+        price = yahoo_info.get("price") if yahoo_info else prev_entry.get("price")
+        if price is not None or final_divs:
+            entry = dict(prev_entry)
+            if price is not None:
+                entry["price"] = price
+            if final_divs:
+                entry["divs"] = final_divs
+            if yahoo_info and yahoo_info.get("name") and not entry.get("name"):
+                entry["name"] = yahoo_info["name"]
+            output_payload[code] = entry
             success_count += 1
-        elif prev_entry:
-            # 若單檔暫時抓不到現價，保留既有資料避免誤清空
-            updated_map[code] = prev_entry
 
-        if idx % 20 == 0:
-            time.sleep(0.5)
+        if idx % 10 == 0:
+            time.sleep(0.6)
 
-    now_iso = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
-    output_payload = dict(existing_data)
-    output_payload["updated_at"] = now_iso
-    for code, entry in updated_map.items():
-        output_payload[code] = entry
-
+    output_payload["updated_at"] = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
     with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
         json.dump(output_payload, f, ensure_ascii=False, indent=2)
 
-    print(f"完成更新！共成功抓取 {success_count} / {len(tickers)} 檔 ETF 現價與 {START_DATE} 起除息資料。")
+    print(f"完成更新！成功處理 {success_count} / {len(tickers)} 檔 ETF（含 {START_DATE} 起雙來源除息）。")
 
 
 if __name__ == "__main__":

@@ -92,7 +92,7 @@ def fetch_finmind_dividends(session: requests.Session, code: str) -> list[dict]:
             if amt > 0 and ex_date >= START_DATE:
                 divs_map[ex_date[:10]] = amt
 
-        return [{"date": d, "amount": a} for d, a in sorted(divs_map.items())]
+        return [{"date": d, "amt": a} for d, a in sorted(divs_map.items())]
     except Exception:
         return []
 
@@ -142,7 +142,7 @@ def fetch_yahoo_info(session: requests.Session, code: str, start_ts: int, end_ts
         if isinstance(raw_divs, dict):
             for _, item in raw_divs.items():
                 ts = item.get("date")
-                amount = item.get("amount")
+                amt = item.get("amt")
                 if ts is not None and amount is not None and ts >= start_ts:
                     dt_str = datetime.fromtimestamp(int(ts), tz=timezone.utc).astimezone().strftime("%Y-%m-%d")
                     divs_list.append({
@@ -180,11 +180,11 @@ def main() -> None:
         merged_divs = {}
         if yahoo_info:
             for item in yahoo_info.get("divs", []):
-                merged_divs[item["date"]] = item["amount"]
+                merged_divs[item["date"]] = item["amt"]
         for item in finmind_divs:
-            merged_divs[item["date"]] = item["amount"]
+            merged_divs[item["date"]] = item["amt"]
 
-        final_divs = [{"date": d, "amount": a} for d, a in sorted(merged_divs.items())]
+        final_divs = [{"date": d, "amt": a} for d, a in sorted(merged_divs.items())]
 
         price = yahoo_info.get("price") if yahoo_info else prev_entry.get("price")
         if price is not None or final_divs:

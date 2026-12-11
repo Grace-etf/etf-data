@@ -86,11 +86,11 @@ def fetch_finmind_dividends(session: requests.Session, code: str) -> list[dict]:
             if not ex_date or len(ex_date) < 10 or cash_div is None:
                 continue
             try:
-                amt = round(float(cash_div), 4)
+                val = round(float(cash_div), 4)
             except (ValueError, TypeError):
                 continue
-            if amt > 0 and ex_date >= START_DATE:
-                divs_map[ex_date[:10]] = amt
+            if val > 0 and ex_date >= START_DATE:
+                divs_map[ex_date[:10]] = val
 
         return [{"date": d, "amt": a} for d, a in sorted(divs_map.items())]
     except Exception:
@@ -142,12 +142,12 @@ def fetch_yahoo_info(session: requests.Session, code: str, start_ts: int, end_ts
         if isinstance(raw_divs, dict):
             for _, item in raw_divs.items():
                 ts = item.get("date")
-                amt = item.get("amt")
+                amount = item.get("amount")
                 if ts is not None and amount is not None and ts >= start_ts:
                     dt_str = datetime.fromtimestamp(int(ts), tz=timezone.utc).astimezone().strftime("%Y-%m-%d")
                     divs_list.append({
                         "date": dt_str,
-                        "amount": round(float(amount), 4),
+                        "amt": round(float(amount), 4),
                     })
 
         divs_list.sort(key=lambda x: x["date"])
@@ -176,7 +176,6 @@ def main() -> None:
         yahoo_info = fetch_yahoo_info(session, code, start_ts, end_ts)
         finmind_divs = fetch_finmind_dividends(session, code)
 
-        # 合併 FinMind 與 Yahoo 的除息紀錄（以日期為鍵去重，確保 2020 至今不漏）
         merged_divs = {}
         if yahoo_info:
             for item in yahoo_info.get("divs", []):

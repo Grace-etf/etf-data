@@ -1,127 +1,181 @@
 import json
-import re
-import urllib.request
-from datetime import datetime
+import os
+import time
+from datetime import datetime, timezone
+import requests
+
+START_DATE = "2020-01-01"
+OUTPUT_FILE = "etf_data.json"
+
+# 若 etf_data.json 尚無代號清單時使用的備援清單
+DEFAULT_TICKERS = [
+    "0050", "0052", "0056", "006208", "00713", "00757",
+    "00878", "00892", "00904", "00915", "00919", "00927",
+    "00929", "00935", "00981A", "00982A", "00991A", "00992A",
+]
 
 HEADERS = {
-    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) "
+        "Chrome/124.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/json,text/plain,*/*",
 }
 
-def fetch_json(url):
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=30) as resp:
-        return json.loads(resp.read().decode("utf-8"))
 
-def is_etf_code(code):
-    return bool(re.match(r"^00\d{3,4}[A-Z]?$", code))
-
-def main():
-    etf_map = {}
-
-    # 1. 抓取上市 (TWSE) 最新收盤價
+def load_existing_data(filepath: str) -> dict:
+    if not os.path.exists(filepath):
+        return {}
     try:
-        twse_prices = fetch_json("https://openapi.twse.com.tw/v1/exchangeReport/STOCK_DAY_ALL")
-        for row in twse_prices:
-            code = row.get("Code", "").strip()
-            if not is_etf_code(code):
-                continue
-            price_str = row.get("ClosingPrice", "").replace(",", "").strip()
-            if price_str and price_str != "--":
-                etf_map[code] = {
-                    "name": row.get("Name", "").strip(),
-                    "price": float(price_str),
-                    "irr": 8.5,
-                    "divs": []
-                }
+        with open(filepath, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        return data if isinstance(data, dict) else {}
     except Exception as e:
-        print("TWSE price error:", e)
+        print(f"讀取 {filepath} 發生錯誤，改用空白結構：{e}")
+        return {}
 
-    # 2. 抓取上櫃 (TPEx) 最新收盤價（涵蓋債券 ETF 與上櫃股票型 ETF）
+
+def extract_tickers(existing_data: dict) -> list[str]:
+    tickers = []
+    seen = set()
+
+    # 優先從既有 etf_data.json 擷取代號
+    candidate_dicts = []
+    if isinstance(existing_data.get("etfs"), dict):
+        candidate_dicts.append(existing_data["etfs"])
+    if isinstance(existing_data.get("data"), dict):
+        candidate_dicts.append(existing_data["data"])
+
+    for key, val in existing_data.items():
+        if key not in ("updated_at", "last_updated", "etfs", "data", "meta") and isinstance(val, dict):
+            tickers.append(str(key).strip())
+            seen.add(str(key).strip())
+
+    for d in candidate_dicts:
+        for k in d.keys():
+            code = str(k).strip()
+            if code and code not in seen:
+                tickers.append(code)
+                seen.add(code)
+
+    for code in DEFAULT_TICKERS:
+        if code not in seen:
+            tickers.append(code)
+            seen.add(code)
+
+    return tickers
+
+
+def fetch_yahoo_chart(session: requests.Session, symbol: str, start_ts: int, end_ts: int) -> dict | None:
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
+    params = {
+        "period1": start_ts,
+        "period2": end_ts,
+        "interval": "1d",
+        "events": "div",
+        "includePrePost": "false",
+    }
     try:
-        tpex_prices = fetch_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_quotes")
-        for row in tpex_prices:
-            code = row.get("SecuritiesCompanyCode", "").strip()
-            if not is_etf_code(code):
-                continue
-            price_str = row.get("Close", "").replace(",", "").strip()
-            if price_str and price_str not in ("--", "----"):
-                etf_map[code] = {
-                    "name": row.get("CompanyName", "").strip(),
-                    "price": float(price_str),
-                    "irr": 6.0 if code.endswith("B") else 8.5,
-                    "divs": []
-                }
-    except Exception as e:
-        print("TPEx price error:", e)
+        resp = session.get(url, params=params, headers=HEADERS, timeout=15)
+        if resp.status_code != 200:
+            return None
+        payload = resp.json()
+        chart = payload.get("chart", {})
+        if chart.get("error") or not chart.get("result"):
+            return None
+        return chart["result"][0]
+    except Exception:
+        return None
 
-    # 3. 抓取上市 (TWSE) 2020-01-01 至今歷史除權息公告
-    try:
-        today_str = datetime.now().strftime("%Y%m%d")
-        twse_div_url = f"https://www.twse.com.tw/rwd/zh/exRight/TWT49U?startDate=20200101&endDate={today_str}&response=json"
-        twse_divs = fetch_json(twse_div_url)
-        for row in twse_divs.get("data", []):
-            # row 格式: [除權息日期(民國), 股票代號, 股票名稱, 除權息前收盤價, 除權息參考價, 權值+息值, 權/息, ...]
-            roc_date = row[0].strip()  # 例如 "109/11/17"
-            code = row[1].strip()
-            if code not in etf_map:
-                continue
-            parts = roc_date.split("/")
-            if len(parts) == 3:
-                ad_year = int(parts[0]) + 1911
-                iso_date = f"{ad_year}-{parts[1].zfill(2)}-{parts[2].zfill(2)}"
-                # 取得現金股利金額（欄位索引 5 為權值+息值，ETF 純配息即為現金股利）
-                amt_raw = re.sub(r"<[^>]+>", "", str(row[5])).replace(",", "").strip()
-                try:
-                    amt = round(float(amt_raw), 4)
-                    if amt > 0:
-                        etf_map[code]["divs"].append({"date": iso_date, "amt": amt})
-                except ValueError:
-                    pass
-    except Exception as e:
-        print("TWSE div error:", e)
 
-    # 4. 抓取上櫃 (TPEx) 2020-01-01 至今歷史除權息公告
-    try:
-        tpex_divs = fetch_json("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_exright_daily")
-        for row in tpex_divs:
-            code = row.get("SecuritiesCompanyCode", "").strip()
-            if code not in etf_map:
-                continue
-            roc_date = row.get("ExDividendDate", "").strip()
-            amt_str = str(row.get("CashDividend", "0")).replace(",", "").strip()
-            if len(roc_date) == 7 and roc_date.isdigit():
-                ad_year = int(roc_date[:3]) + 1911
-                iso_date = f"{ad_year}-{roc_date[3:5]}-{roc_date[5:7]}"
-                if iso_date >= "2020-01-01":
-                    try:
-                        amt = round(float(amt_str), 4)
-                        if amt > 0:
-                            etf_map[code]["divs"].append({"date": iso_date, "amt": amt})
-                    except ValueError:
-                        pass
-    except Exception as e:
-        print("TPEx div error:", e)
+def fetch_etf_info(session: requests.Session, code: str, start_ts: int, end_ts: int) -> dict | None:
+    # 台股多數為 .TW，少數上櫃為 .TWO
+    for suffix in (".TW", ".TWO"):
+        symbol = f"{code}{suffix}"
+        result = fetch_yahoo_chart(session, symbol, start_ts, end_ts)
+        if not result:
+            continue
 
-    # 5. 整理除息日期排序與去重，並推估近一年殖利率作為 IRR 參考
-    current_year = datetime.now().year
-    for code, info in etf_map.items():
-        seen = {}
-        for d in info["divs"]:
-            seen[d["date"]] = d["amt"]
-        sorted_divs = [{"date": k, "amt": seen[k]} for k in sorted(seen.keys())]
-        info["divs"] = sorted_divs
+        meta = result.get("meta", {})
+        price = meta.get("regularMarketPrice")
+        if price is None:
+            closes = (
+                result.get("indicators", {})
+                .get("quote", [{}])[0]
+                .get("close", [])
+            )
+            valid_closes = [c for c in closes if c is not None]
+            price = valid_closes[-1] if valid_closes else None
 
-        recent_div = sum(d["amt"] for d in sorted_divs if d["date"].startswith(str(current_year - 1)))
-        if recent_div > 0 and info["price"] > 0:
-            est_yield = round((recent_div / info["price"]) * 100 + 3.0, 1)
-            info["irr"] = min(15.0, max(4.5, est_yield))
+        divs_list = []
+        raw_divs = result.get("events", {}).get("dividends", {})
+        if isinstance(raw_divs, dict):
+            for _, item in raw_divs.items():
+                ts = item.get("date")
+                amount = item.get("amount")
+                if ts is not None and amount is not None and ts >= start_ts:
+                    dt_str = datetime.fromtimestamp(int(ts), tz=timezone.utc).astimezone().strftime("%Y-%m-%d")
+                    divs_list.append({
+                        "date": dt_str,
+                        "amount": round(float(amount), 4),
+                    })
 
-    # 依 ETF 代碼排序輸出
-    ordered_map = {k: etf_map[k] for k in sorted(etf_map.keys())}
-    with open("etf_data.json", "w", encoding="utf-8") as f:
-        json.dump(ordered_map, f, ensure_ascii=False, indent=2)
+        # 依除息日期由舊到新排序
+        divs_list.sort(key=lambda x: x["date"])
 
-    print(f"成功更新 {len(ordered_map)} 檔台股 ETF 資料！")
+        return {
+            "symbol": symbol,
+            "name": meta.get("shortName") or meta.get("longName") or "",
+            "price": round(float(price), 2) if price is not None else None,
+            "divs": divs_list,
+        }
+
+    return None
+
+
+def main() -> None:
+    start_dt = datetime.strptime(START_DATE, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+    start_ts = int(start_dt.timestamp())
+    end_ts = int(datetime.now(timezone.utc).timestamp()) + 86400
+
+    existing_data = load_existing_data(OUTPUT_FILE)
+    tickers = extract_tickers(existing_data)
+
+    session = requests.Session()
+    updated_map = {}
+    success_count = 0
+
+    for idx, code in enumerate(tickers, start=1):
+        info = fetch_etf_info(session, code, start_ts, end_ts)
+        prev_entry = existing_data.get(code) if isinstance(existing_data.get(code), dict) else {}
+
+        if info and info.get("price") is not None:
+            merged = dict(prev_entry)
+            merged["price"] = info["price"]
+            merged["divs"] = info["divs"]
+            if info.get("name") and not merged.get("name"):
+                merged["name"] = info["name"]
+            updated_map[code] = merged
+            success_count += 1
+        elif prev_entry:
+            # 若單檔暫時抓不到現價，保留既有資料避免誤清空
+            updated_map[code] = prev_entry
+
+        if idx % 20 == 0:
+            time.sleep(0.5)
+
+    now_iso = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    output_payload = dict(existing_data)
+    output_payload["updated_at"] = now_iso
+    for code, entry in updated_map.items():
+        output_payload[code] = entry
+
+    with open(OUTPUT_FILE, "w", encoding="utf-8") as f:
+        json.dump(output_payload, f, ensure_ascii=False, indent=2)
+
+    print(f"完成更新！共成功抓取 {success_count} / {len(tickers)} 檔 ETF 現價與 {START_DATE} 起除息資料。")
+
 
 if __name__ == "__main__":
     main()

@@ -2,7 +2,7 @@
 <html lang="zh-TW">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>息利自由 V2.8 - 奶茶莫蘭迪版＋交易編輯與自訂排序</title>
 <style>
   :root {
@@ -145,6 +145,18 @@
   .nav-btn { background: none; border: none; color: var(--subtext); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 700; }
   .nav-btn.active { color: var(--primary); }
   .nav-icon { font-size: 20px; }
+@media (max-width: 600px) {
+  .form-row, .grid-2, .flex-row, [class*="row"], [class*="grid"] {
+    flex-wrap: wrap !important;
+    grid-template-columns: 1fr !important;
+  }
+  input, select, button {
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    touch-action: manipulation;
+  }
+}
 </style>
 </head>
 <body>

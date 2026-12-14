@@ -1,0 +1,1255 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>息利自由 V2.8 - 奶茶莫蘭迪版＋交易編輯與自訂排序</title>
+<style>
+  :root {
+    --bg: #f5f0ea;
+    --card: #fdfbf8;
+    --text: #3b352f;
+    --subtext: #7c7267;
+    --primary: #8c6d53;
+    --primary-soft: #ebe2d8;
+    --accent: #7d8f85;
+    --danger: #b5655d;
+    --border: #e3dbd0;
+    --shadow: 0 4px 14px rgba(59, 53, 47, 0.06);
+  }
+  [data-theme="dark"] {
+    --bg: #1c1815;
+    --card: #27221e;
+    --text: #f3ece4;
+    --subtext: #b0a496;
+    --primary: #c4a484;
+    --primary-soft: #382f28;
+    --accent: #95a89e;
+    --danger: #d4837a;
+    --border: #3d352e;
+    --shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Microsoft JhengHei", sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); transition: 0.25s; display: flex; justify-content: center; }
+  .phone-frame { width: 100%; max-width: 440px; min-height: 100vh; background: var(--bg); display: flex; flex-direction: column; padding-bottom: 88px; position: relative; }
+ 
+  header { padding: 15px 18px; background: var(--card); border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+  header h1 { margin: 0; font-size: 18px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+  .badge-pro { background: linear-gradient(135deg, #a68568, #7d8f85); color: #fff; font-size: 10px; padding: 2px 7px; border-radius: 6px; font-weight: 700; letter-spacing: 0.5px; }
+  .header-actions { display: flex; gap: 6px; }
+  .theme-btn { background: var(--bg); border: 1px solid var(--border); color: var(--text); padding: 6px 10px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: 600; }
+
+  .container { padding: 16px; display: none; animation: fadeIn 0.2s ease; }
+  .container.active { display: block; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+
+  .card { background: var(--card); border-radius: 16px; padding: 16px; margin-bottom: 14px; border: 1px solid var(--border); box-shadow: var(--shadow); }
+  .hero-card { background: linear-gradient(135deg, #8c6d53, #6e5947); color: #fdfbf8; border: none; }
+  [data-theme="dark"] .hero-card { background: linear-gradient(135deg, #4a3b2c, #332920); color: #f3ece4; }
+  .hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .hero-label { font-size: 13px; opacity: 0.9; }
+  .hero-value { font-size: 32px; font-weight: 800; margin: 4px 0 2px; letter-spacing: -0.5px; }
+  .hero-year-note { font-size: 11px; opacity: 0.85; }
+  .hero-irr-pill { background: rgba(255,255,255,0.18); padding: 4px 10px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap; }
+  .hero-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,0.2); }
+  .hero-sub-label { font-size: 11px; opacity: 0.85; }
+  .hero-sub-val { font-size: 15px; font-weight: 700; margin-top: 2px; }
+
+  .sync-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 11px; color: var(--subtext); background: var(--bg); padding: 8px 12px; border-radius: 10px; margin-bottom: 10px; border: 1px solid var(--border); transition: background 0.25s; }
+  .sync-bar.flash { background: var(--primary-soft); color: var(--text); font-weight: 600; }
+
+  .section-header-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .sort-toggle-btn { background: var(--bg); border: 1px solid var(--border); color: var(--subtext); padding: 4px 10px; border-radius: 8px; font-size: 11px; font-weight: 700; cursor: pointer; }
+  .sort-toggle-btn.active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+
+  .etf-item { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 13px 8px; border-bottom: 1px solid var(--border); cursor: pointer; border-radius: 10px; transition: background 0.15s; }
+  .etf-item:hover { background: rgba(140, 109, 83, 0.07); }
+  .etf-item:last-child { border-bottom: none; }
+  .etf-main-left { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; }
+  .sort-controls { display: flex; flex-direction: column; gap: 4px; flex-shrink: 0; }
+  .sort-arrow-btn { width: 26px; height: 24px; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 6px; font-size: 12px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0; }
+  .sort-arrow-btn:disabled { opacity: 0.3; cursor: default; }
+  .sort-arrow-btn:not(:disabled):active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+  .etf-code { font-weight: 800; font-size: 16px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .etf-shares { font-size: 12px; font-weight: 600; color: var(--subtext); background: var(--bg); padding: 2px 7px; border-radius: 6px; }
+  .etf-price-tag { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--bg); padding: 2px 7px; border-radius: 6px; }
+  .etf-closed-tag { font-size: 11px; font-weight: 700; color: var(--subtext); background: var(--primary-soft); padding: 2px 7px; border-radius: 6px; }
+  .etf-sub { font-size: 12px; color: var(--subtext); margin-top: 4px; }
+  .etf-right { text-align: right; flex-shrink: 0; }
+  .profit-pos { color: var(--primary); font-weight: 800; font-size: 15px; }
+  .profit-neg { color: var(--danger); font-weight: 800; font-size: 15px; }
+  .progress-bg { width: 95px; height: 6px; background: var(--border); border-radius: 4px; margin-top: 6px; overflow: hidden; margin-left: auto; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--primary), var(--accent)); border-radius: 4px; }
+
+  .sub-nav { display: flex; background: var(--bg); padding: 4px; border-radius: 12px; margin-bottom: 14px; border: 1px solid var(--border); }
+  .sub-btn { flex: 1; padding: 8px; border: none; background: transparent; color: var(--subtext); font-weight: 700; font-size: 13px; border-radius: 8px; cursor: pointer; }
+  .sub-btn.active { background: var(--card); color: var(--primary); box-shadow: 0 2px 6px rgba(0,0,0,0.05); }
+
+  .side-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .side-btn { padding: 10px; border-radius: 10px; border: 1.5px solid var(--border); background: var(--bg); color: var(--subtext); font-weight: 800; font-size: 14px; cursor: pointer; }
+  .side-btn.buy-active { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+  .side-btn.sell-active { border-color: var(--accent); background: rgba(125, 143, 133, 0.18); color: var(--text); }
+
+  .form-group { margin-bottom: 13px; }
+  label { display: block; font-size: 13px; color: var(--subtext); margin-bottom: 5px; font-weight: 600; }
+  input, select { width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 15px; }
+  .quick-btns { display: flex; gap: 6px; margin-top: 6px; }
+  .q-btn { flex: 1; padding: 6px; font-size: 12px; font-weight: 600; border: 1px solid var(--border); background: var(--card); color: var(--text); border-radius: 8px; cursor: pointer; }
+  .q-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .switch-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .btn-primary { width: 100%; padding: 13px; background: var(--primary); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .btn-sell { width: 100%; padding: 13px; background: var(--accent); color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+  .btn-outline { width: 100%; padding: 11px; background: transparent; color: var(--primary); border: 1.5px solid var(--primary); border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 8px; }
+
+  .fee-saved-toast { font-size: 12px; color: var(--accent); font-weight: 700; margin-top: 8px; text-align: center; display: none; }
+
+  .dca-item { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: var(--bg); border-radius: 10px; margin-bottom: 8px; font-size: 13px; }
+  .edit-btn { background: none; border: none; color: var(--primary); font-weight: 700; cursor: pointer; font-size: 12px; padding: 4px 8px; }
+  .del-btn { background: none; border: none; color: var(--danger); font-weight: 700; cursor: pointer; font-size: 12px; padding: 4px 8px; }
+
+  .slider-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .slider-row input[type=range] { flex: 1; padding: 0; accent-color: var(--primary); }
+  .step-btn { width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 16px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; user-select: none; }
+  .step-btn:active { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+
+  .sim-result { background: var(--primary-soft); color: var(--text); padding: 14px; border-radius: 12px; margin-top: 10px; line-height: 1.6; }
+  .lots-box { background: var(--bg); border: 1px solid var(--border); padding: 12px; border-radius: 12px; margin-top: 12px; }
+  .crash-box { border: 1px dashed var(--danger); background: rgba(181, 101, 93, 0.07); padding: 12px; border-radius: 12px; margin-top: 12px; }
+
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; margin-bottom: 12px; }
+  .back-btn:hover { border-color: var(--primary); color: var(--primary); }
+  .detail-card-row { padding: 12px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .detail-card-row:last-child { border-bottom: none; }
+  .detail-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .badge-buy { background: var(--primary-soft); color: var(--primary); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+  .badge-sell { background: rgba(125, 143, 133, 0.22); color: var(--text); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 800; }
+  .detail-meta-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; background: var(--bg); padding: 10px; border-radius: 10px; font-size: 12px; }
+  .detail-meta-label { color: var(--subtext); font-size: 11px; }
+  .detail-meta-val { font-weight: 700; margin-top: 2px; }
+
+  /* 原位編輯交易表單框 */
+  .inline-edit-box { background: var(--bg); border: 1.5px solid var(--primary); border-radius: 12px; padding: 12px; margin-top: 8px; }
+  .inline-edit-box input, .inline-edit-box select { padding: 8px 10px; font-size: 14px; background: var(--card); }
+  .inline-edit-actions { display: flex; gap: 8px; margin-top: 10px; }
+  .btn-sm-save { flex: 1; padding: 8px; background: var(--primary); color: #fff; border: none; border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+  .btn-sm-cancel { flex: 1; padding: 8px; background: var(--card); color: var(--subtext); border: 1px solid var(--border); border-radius: 8px; font-size: 13px; font-weight: 700; cursor: pointer; }
+
+  /* 自動算息合計摘要條 */
+  .div-total-banner { background: var(--primary-soft); border-radius: 12px; padding: 12px 14px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .div-total-label { font-size: 12px; color: var(--subtext); font-weight: 700; }
+  .div-total-val { font-size: 20px; font-weight: 800; color: var(--primary); }
+
+  nav { position: fixed; bottom: 0; width: 100%; max-width: 440px; background: var(--card); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 10px 0; z-index: 20; }
+  .nav-btn { background: none; border: none; color: var(--subtext); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 700; }
+  .nav-btn.active { color: var(--primary); }
+  .nav-icon { font-size: 20px; }
+</style>
+</head>
+<body>
+
+<div class="phone-frame">
+  <header>
+    <h1>息利自由 <span class="badge-pro">V2.8 奶茶版</span></h1>
+    <div class="header-actions">
+      <button class="theme-btn" onclick="syncMarketData()" title="同步最新股價與除息">🔄 同步</button>
+      <button class="theme-btn" onclick="toggleTheme()" id="themeBtn">🌙 深色</button>
+    </div>
+  </header>
+
+  <!-- 頁面 1：資產總覽 -->
+  <div id="tab-home" class="container active">
+    <div class="sync-bar" id="syncBar">
+      <span id="syncStatusText">資料狀態：已保留本機紀錄（可按右上角同步 GitHub JSON）</span>
+      <button onclick="resetDemoData()" style="border:none; background:none; color:var(--primary); font-weight:700; cursor:pointer; font-size:11px; white-space:nowrap;">↺ 重置</button>
+    </div>
+
+    <div class="card hero-card">
+      <div class="hero-top">
+        <div>
+          <div class="hero-label" id="heroMonthlyLabel">2026 當年度平均月領息</div>
+          <div class="hero-value" id="monthlyDiv">$0</div>
+          <div class="hero-year-note" id="currentYearDivNote">2026 年度合計領息：$0</div>
+        </div>
+        <div class="hero-irr-pill" id="avgIrrBadge">年化 IRR 9.8%</div>
+      </div>
+      <div class="hero-grid">
+        <div>
+          <div class="hero-sub-label">目前持股淨成本</div>
+          <div class="hero-sub-val" id="totalCost">$0</div>
+        </div>
+        <div>
+          <div class="hero-sub-label">目前總資產市值</div>
+          <div class="hero-sub-val" id="totalValue">$0</div>
+        </div>
+        <div>
+          <div class="hero-sub-label">持有至今累計領息</div>
+          <div class="hero-sub-val" id="totalDiv">$0</div>
+        </div>
+        <div>
+          <div class="hero-sub-label">全生涯含息總報酬</div>
+          <div class="hero-sub-val" id="totalReturn">$0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-header-row">
+        <strong style="font-size:15px;">目前持股明細</strong>
+        <button type="button" class="sort-toggle-btn" id="btnToggleSort" onclick="toggleSortMode()">⇅ 調整順序</button>
+      </div>
+      <div id="etfList"></div>
+    </div>
+
+    <div class="card" id="closedCard" style="display:none;">
+      <div style="margin-bottom:6px; display:flex; justify-content:space-between; align-items:center;">
+        <strong style="font-size:15px;">已清倉歷史紀錄（已全數賣出）</strong>
+        <span style="font-size:11px; color:var(--subtext);">保留領息與價差損益</span>
+      </div>
+      <div id="closedEtfList"></div>
+    </div>
+  </div>
+
+  <!-- 完整一整頁的個股詳情頁面 -->
+  <div id="tab-detail" class="container">
+    <button class="back-btn" onclick="backToHome()">← 返回資產總覽</button>
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:baseline; gap:8px; margin-bottom:12px;">
+        <div>
+          <h2 id="detailTitle" style="margin:0; font-size:19px;">00878</h2>
+          <div id="detailSubtitle" style="font-size:12px; color:var(--subtext); margin-top:3px;"></div>
+        </div>
+        <div id="detailCurrentPrice" style="font-size:14px; font-weight:800; color:var(--accent);"></div>
+      </div>
+      <div class="sub-nav">
+        <button class="sub-btn active" id="dTabBuy" onclick="switchDetailTab('buy')">買賣交易紀錄</button>
+        <button class="sub-btn" id="dTabDiv" onclick="switchDetailTab('div')">自動算息明細</button>
+      </div>
+      <div id="detailBuyList"></div>
+      <div id="detailDivList" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- 頁面 2：新增交易 & 定期定額 -->
+  <div id="tab-add" class="container">
+    <div class="sub-nav">
+      <button class="sub-btn active" onclick="switchSubTab('single', this)">單筆買賣（支援零股）</button>
+      <button class="sub-btn" onclick="switchSubTab('dca', this)">定期定額自動扣款</button>
+    </div>
+
+    <div id="sub-single" class="card">
+      <div class="side-toggle">
+        <button type="button" class="side-btn buy-active" id="btnSideBuy" onclick="setTradeSide('buy')">📥 買進紀錄</button>
+        <button type="button" class="side-btn" id="btnSideSell" onclick="setTradeSide('sell')">📤 賣出紀錄</button>
+      </div>
+
+      <div class="form-group">
+        <label>ETF 代碼或名稱（可直接輸入搜尋，如 919、00981A）</label>
+        <input type="text" id="inCodeInput" list="etfDatalist" placeholder="輸入代碼或名稱，例如 00878" value="00878">
+        <datalist id="etfDatalist"></datalist>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label id="lblTradeDate">買進日期</label>
+          <input type="date" id="inDate" value="2025-06-01">
+        </div>
+        <div class="form-group">
+          <label>成交價格（元）</label>
+          <input type="number" id="inPrice" step="0.01" value="28.5">
+        </div>
+      </div>
+      <div class="form-group">
+        <label id="lblTradeShares">買進股數（1張 = 1,000股，支援零股）</label>
+        <input type="number" id="inShares" value="1000" min="1">
+        <div class="quick-btns">
+          <button type="button" class="q-btn" onclick="addShares(100)">+100股</button>
+          <button type="button" class="q-btn" onclick="addShares(500)">+500股</button>
+          <button type="button" class="q-btn" onclick="addShares(1000)">+1張(1000)</button>
+        </div>
+      </div>
+      <div id="sellTaxHint" style="display:none; font-size:11px; color:var(--subtext); margin-bottom:8px;">
+        ※ 賣出將自動計入券商手續費＋台股 ETF 證交稅（0.1%）。
+      </div>
+      <button class="btn-primary" id="btnSubmitTrade" onclick="addTrade()">儲存買進並自動計算除息</button>
+    </div>
+
+    <div id="sub-dca" class="card" style="display:none;">
+      <strong style="font-size:15px; display:block; margin-bottom:10px;">🔄 定期定額自動扣款計畫</strong>
+      <div class="form-group">
+        <label>定期定額 ETF（可輸入代碼搜尋）</label>
+        <input type="text" id="dcaCodeInput" list="etfDatalist" placeholder="例如 0050" value="0050">
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label>每月扣款日（幾號）</label>
+          <input type="number" id="dcaDay" min="1" max="28" value="6">
+        </div>
+        <div class="form-group">
+          <label>每次固定投入金額（元）</label>
+          <input type="number" id="dcaAmt" step="1000" value="5000">
+        </div>
+      </div>
+      <button class="btn-primary" onclick="addDcaPlan()">新增定期定額排程</button>
+      <button class="btn-outline" onclick="runDcaNow()">⚡ 立即模擬執行本月扣款（依現價換算股數）</button>
+
+      <div style="margin-top:14px;">
+        <label>已設定的排程：</label>
+        <div id="dcaList"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px; display:block; margin-bottom:6px;">🌐 自動同步股價與除息資料（第 3 階段）</strong>
+      <div style="font-size:11px; color:var(--subtext); margin-bottom:8px; line-height:1.5;">
+        填入 GitHub 的 Raw 網址（`https://raw.githubusercontent.com/.../etf_data.json`），即可同步最新股價與除息紀錄。
+      </div>
+      <div class="form-group" style="margin-bottom:8px;">
+        <input type="url" id="dataFeedUrl" placeholder="https://raw.githubusercontent.com/.../etf_data.json" onchange="saveFeedUrl()">
+      </div>
+      <button type="button" class="btn-outline" style="margin-top:0; padding:8px; font-size:13px;" onclick="syncMarketData()">立即同步最新股價與除息</button>
+    </div>
+
+    <div class="card">
+      <strong style="font-size:14px; display:block; margin-bottom:6px;">⚙️ 手續費與稅務自訂</strong>
+      <div class="quick-btns" style="margin-bottom:10px;">
+        <button type="button" class="q-btn" onclick="applyFeePreset(2.8, 1)">快填：2.8折 / 低消1元</button>
+        <button type="button" class="q-btn" onclick="applyFeePreset(6, 20)">快填：6折 / 低消20元</button>
+      </div>
+      <div class="switch-row">
+        <span>自動計入手續費 (牌價 0.1425%) 與賣出證交稅 (0.1%)</span>
+        <input type="checkbox" id="optFee" checked style="width:auto;">
+      </div>
+      <div class="grid-2" style="margin-top:10px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label>手續費折數（折）</label>
+          <input type="number" id="feeDiscount" step="0.1" value="2.8">
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label>最低手續費低消（元）</label>
+          <input type="number" id="feeMin" min="0" value="1">
+        </div>
+      </div>
+      <div class="switch-row" style="border:none; margin-top:6px;">
+        <span>單筆股息 ≥ 2萬 自動扣 2.11% 二代健保</span>
+        <input type="checkbox" id="optNhi" checked style="width:auto;">
+      </div>
+      <button type="button" class="btn-outline" style="margin-top:6px; padding:9px; font-size:13px;" onclick="confirmFeeSettings()">✓ 套用並儲存手續費設定</button>
+      <div class="fee-saved-toast" id="feeSavedToast">✓ 已套用手續費與稅務設定並完成重算！</div>
+    </div>
+  </div>
+
+  <!-- 頁面 3：退休規劃 -->
+  <div id="tab-retire" class="container">
+    <div class="card">
+      <strong style="font-size:16px; display:block; margin-bottom:12px;">🏖️ 退休與被動現金流模擬器</strong>
+     
+      <div class="form-group">
+        <label>目前年齡：<strong id="lblAge">41</strong> 歲</label>
+        <div class="slider-row">
+          <button type="button" class="step-btn" onclick="adjustSlider('inAge', -1)">−</button>
+          <input type="range" id="inAge" min="20" max="80" step="1" value="41" oninput="calcRetire()">
+          <button type="button" class="step-btn" onclick="adjustSlider('inAge', 1)">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>目標退休年齡：<strong style="color:var(--primary);" id="lblTargetAge">50</strong> 歲</label>
+        <div class="slider-row">
+          <button type="button" class="step-btn" onclick="adjustSlider('inTargetAge', -1)">−</button>
+          <input type="range" id="inTargetAge" min="35" max="85" step="1" value="50" oninput="calcRetire()">
+          <button type="button" class="step-btn" onclick="adjustSlider('inTargetAge', 1)">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>期望被動月領息：<strong style="color:var(--primary);">$<span id="lblGoal">50,000</span> / 月</strong></label>
+        <div class="slider-row">
+          <button type="button" class="step-btn" onclick="adjustSlider('inGoal', -5000)">−</button>
+          <input type="range" id="inGoal" min="20000" max="150000" step="5000" value="50000" oninput="calcRetire()">
+          <button type="button" class="step-btn" onclick="adjustSlider('inGoal', 5000)">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>每月預計再投入金額：<strong>$<span id="lblMonthlyAdd">20,000</span> / 月</strong></label>
+        <div class="slider-row">
+          <button type="button" class="step-btn" onclick="adjustSlider('inMonthlyAdd', -5000)">−</button>
+          <input type="range" id="inMonthlyAdd" min="0" max="100000" step="5000" value="20000" oninput="calcRetire()">
+          <button type="button" class="step-btn" onclick="adjustSlider('inMonthlyAdd', 5000)">+</button>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>預估年化報酬率（預設帶入目前組合）：<strong><span id="lblIrr">9.8</span>%</strong></label>
+        <div class="slider-row">
+          <button type="button" class="step-btn" onclick="adjustSlider('inIrr', -0.2)">−</button>
+          <input type="range" id="inIrr" min="4" max="15" step="0.2" value="9.8" oninput="calcRetire()">
+          <button type="button" class="step-btn" onclick="adjustSlider('inIrr', 0.2)">+</button>
+        </div>
+      </div>
+
+      <div class="sim-result" id="retireSummary"></div>
+
+      <div class="lots-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+          <strong style="font-size:13px;">🎯 具體張數缺口換算</strong>
+          <select id="targetEtfSelect" style="width:auto; padding:4px 8px; font-size:12px;" onchange="calcRetire()">
+            <option value="PORTFOLIO">依目前持股比例推估</option>
+          </select>
+        </div>
+        <div id="lotsGapText" style="font-size:13px; color:var(--text); line-height:1.55;"></div>
+      </div>
+
+      <div class="crash-box">
+        <strong style="color:var(--danger); font-size:13px;">⚠️ 股災壓力測試（空頭連動模擬）</strong>
+        <div class="form-group" style="margin-top:6px; margin-bottom:6px;">
+          <label>模擬跌幅：<strong style="color:var(--danger);">-<span id="lblCrash">30</span>%</strong>（預估配息同步縮水 <strong style="color:var(--danger);">-<span id="lblDivCut">15</span>%</strong>）</label>
+          <div class="slider-row">
+            <button type="button" class="step-btn" onclick="adjustSlider('inCrash', -5)">−</button>
+            <input type="range" id="inCrash" min="0" max="80" step="5" value="30" oninput="calcRetire()">
+            <button type="button" class="step-btn" onclick="adjustSlider('inCrash', 5)">+</button>
+          </div>
+        </div>
+        <div id="crashResult" style="font-size:13px; line-height:1.6;"></div>
+      </div>
+    </div>
+  </div>
+
+  <nav>
+    <button class="nav-btn active" id="nav-home" onclick="switchTab('home', this)"><span class="nav-icon">📊</span>資產總覽</button>
+    <button class="nav-btn" id="nav-add" onclick="switchTab('add', this)"><span class="nav-icon">➕</span>交易與定投</button>
+    <button class="nav-btn" id="nav-retire" onclick="switchTab('retire', this)"><span class="nav-icon">🏖️</span>退休規劃</button>
+  </nav>
+</div>
+
+<script>
+  let etfMeta = {
+    "0050": { name: "元大台灣50", price: 91.3, irr: 11.5, divs: [{ date: "2025-07-21", amt: 2.7 }, { date: "2026-01-22", amt: 1.0 }, { date: "2026-07-21", amt: 0.6 }] },
+    "006208": { name: "富邦台50", price: 114.5, irr: 11.6, divs: [{ date: "2025-07-16", amt: 1.85 }, { date: "2026-07-16", amt: 1.45 }] },
+    "0052": { name: "富邦科技", price: 192.0, irr: 13.2, divs: [{ date: "2025-04-22", amt: 3.2 }, { date: "2026-04-21", amt: 2.8 }] },
+    "0056": { name: "元大高股息", price: 46.5, irr: 10.2, divs: [{ date: "2025-07-21", amt: 1.07 }, { date: "2026-01-22", amt: 0.866 }, { date: "2026-04-23", amt: 1.0 }] },
+    "00878": { name: "國泰永續高股息", price: 28.5, irr: 9.8, divs: [{ date: "2025-05-19", amt: 0.55 }, { date: "2025-11-18", amt: 0.55 }, { date: "2026-02-26", amt: 0.42 }, { date: "2026-05-19", amt: 0.66 }] },
+    "00919": { name: "群益台灣精選高息", price: 27.4, irr: 10.6, divs: [{ date: "2025-06-16", amt: 0.72 }, { date: "2025-12-16", amt: 0.54 }, { date: "2026-03-17", amt: 0.78 }, { date: "2026-06-16", amt: 0.78 }] },
+    "00713": { name: "元大台灣高息低波", price: 56.8, irr: 10.4, divs: [{ date: "2025-06-18", amt: 1.4 }, { date: "2025-09-18", amt: 1.1 }, { date: "2025-12-18", amt: 1.1 }, { date: "2026-03-19", amt: 1.1 }] },
+    "00915": { name: "凱基優選高股息30", price: 26.2, irr: 10.5, divs: [{ date: "2025-06-17", amt: 0.5 }, { date: "2025-09-16", amt: 0.5 }, { date: "2025-12-16", amt: 0.45 }, { date: "2026-03-17", amt: 0.55 }] },
+    "00929": { name: "復華台灣科技優息", price: 19.6, irr: 8.9, divs: [{ date: "2025-12-18", amt: 0.11 }, { date: "2026-01-20", amt: 0.11 }, { date: "2026-02-24", amt: 0.12 }, { date: "2026-03-19", amt: 0.12 }] },
+    "00927": { name: "群益半導體收益", price: 20.4, irr: 10.8, divs: [{ date: "2025-07-17", amt: 0.48 }, { date: "2025-10-16", amt: 0.42 }, { date: "2026-01-19", amt: 0.42 }, { date: "2026-04-16", amt: 0.45 }] },
+    "00892": { name: "富邦台灣半導體", price: 18.9, irr: 11.2, divs: [{ date: "2025-07-16", amt: 0.42 }, { date: "2026-01-19", amt: 0.38 }] },
+    "00935": { name: "野村臺灣新科技50", price: 24.8, irr: 12.0, divs: [{ date: "2025-09-18", amt: 0.6 }, { date: "2026-03-19", amt: 0.55 }] },
+    "00904": { name: "新光臺灣半導體30", price: 19.5, irr: 11.0, divs: [{ date: "2025-07-16", amt: 0.35 }, { date: "2025-10-16", amt: 0.35 }, { date: "2026-01-19", amt: 0.38 }, { date: "2026-04-16", amt: 0.4 }] },
+    "00981A": { name: "主動統一台股增長", price: 21.42, irr: 12.1, divs: [{ date: "2026-03-17", amt: 0.41 }, { date: "2026-06-16", amt: 0.63 }] },
+    "00982A": { name: "主動群益台灣強棒", price: 16.39, irr: 9.5, divs: [{ date: "2026-02-26", amt: 0.377 }, { date: "2026-05-19", amt: 0.64 }] },
+    "00991A": { name: "主動式精選成長A", price: 15.8, irr: 10.2, divs: [{ date: "2026-04-21", amt: 0.32 }] },
+    "00992A": { name: "主動式科技優息A", price: 16.2, irr: 10.6, divs: [{ date: "2026-05-19", amt: 0.36 }] },
+    "00940": { name: "元大台灣價值高息", price: 9.85, irr: 7.8, divs: [{ date: "2025-12-11", amt: 0.04 }, { date: "2026-01-08", amt: 0.04 }] },
+    "00918": { name: "大華優利高填息30", price: 24.6, irr: 10.1, divs: [{ date: "2025-06-18", amt: 0.7 }, { date: "2025-09-18", amt: 0.65 }] },
+    "00939": { name: "統一台灣高息動能", price: 15.1, irr: 8.2, divs: [{ date: "2025-12-02", amt: 0.06 }, { date: "2026-01-05", amt: 0.06 }] },
+    "00850": { name: "元大臺灣ESG永續", price: 46.2, irr: 10.5, divs: [{ date: "2025-08-18", amt: 0.62 }, { date: "2025-11-18", amt: 0.58 }] },
+    "00692": { name: "富邦公司治理", price: 44.8, irr: 10.7, divs: [{ date: "2025-07-16", amt: 0.95 }] },
+    "00922": { name: "國泰台灣領袖50", price: 22.9, irr: 10.9, divs: [{ date: "2025-10-16", amt: 0.65 }] },
+    "00923": { name: "群益台ESG低碳50", price: 22.4, irr: 10.8, divs: [{ date: "2025-08-18", amt: 0.77 }] },
+    "00881": { name: "國泰台灣5G+", price: 24.5, irr: 11.1, divs: [{ date: "2025-08-18", amt: 0.65 }] },
+    "00891": { name: "中信關鍵半導體", price: 19.2, irr: 10.9, divs: [{ date: "2025-08-18", amt: 0.41 }] },
+    "00679B": { name: "元大美債20年", price: 29.8, irr: 5.5, divs: [{ date: "2025-08-18", amt: 0.34 }] },
+    "00687B": { name: "國泰20年美債", price: 30.9, irr: 5.6, divs: [{ date: "2025-09-18", amt: 0.36 }] },
+    "00937B": { name: "群益ESG投等債20+", price: 15.8, irr: 6.4, divs: [{ date: "2025-12-18", amt: 0.082 }] },
+    "00720B": { name: "元大投資級公司債", price: 35.4, irr: 6.1, divs: [{ date: "2025-07-16", amt: 0.51 }] }
+  };
+
+  const defaultTrades = [
+    { id: 1, side: "buy", code: "00878", date: "2024-01-15", price: 21.41, shares: 10000 },
+    { id: 2, side: "buy", code: "00919", date: "2024-03-01", price: 22.60, shares: 10000 },
+    { id: 3, side: "buy", code: "0056",  date: "2024-05-10", price: 35.10, shares: 5000 },
+    { id: 4, side: "buy", code: "0050",  date: "2025-11-05", price: 62.50, shares: 3500 },
+    { id: 5, side: "buy", code: "00981A",date: "2025-09-24", price: 17.47, shares: 5000 },
+    { id: 6, side: "buy", code: "00982A",date: "2025-09-24", price: 14.49, shares: 4000 }
+  ];
+
+  const defaultDca = [
+    { id: 101, code: "0050", day: 6, amount: 5000 }
+  ];
+
+  // 沿用 V2.7 的 localStorage 鍵名，確保昨晚輸入的 00878 / 00919 紀錄與網址自動保留
+  let trades = JSON.parse(localStorage.getItem("etf_v27_trades")) || JSON.parse(JSON.stringify(defaultTrades));
+  let dcaPlans = JSON.parse(localStorage.getItem("etf_v27_dca")) || JSON.parse(JSON.stringify(defaultDca));
+  let feedUrl = localStorage.getItem("etf_v27_feed_url") || "";
+  let etfOrder = JSON.parse(localStorage.getItem("etf_v28_order")) || [];
+  let savedFeeCfg = JSON.parse(localStorage.getItem("etf_v28_fee_cfg")) || { optFee: true, discount: 2.8, minFee: 1, optNhi: true };
+
+  document.getElementById("dataFeedUrl").value = feedUrl;
+  document.getElementById("optFee").checked = savedFeeCfg.optFee;
+  document.getElementById("feeDiscount").value = savedFeeCfg.discount;
+  document.getElementById("feeMin").value = savedFeeCfg.minFee;
+  document.getElementById("optNhi").checked = savedFeeCfg.optNhi;
+
+  const TARGET_YEAR = String(new Date().getFullYear()); // 自動抓當年度，例如 "2026"
+  document.getElementById("heroMonthlyLabel").innerText = `${TARGET_YEAR} 當年度平均月領息`;
+
+  let currentTradeSide = "buy";
+  let currentTotalValue = 0;
+  let currentPortfolioIrr = 9.8;
+  let currentWeights = {};
+  let activeDetailCode = null;
+  let editingTradeId = null;
+  let isSortMode = false;
+
+  function rebuildEtfOptions() {
+    const dl = document.getElementById("etfDatalist");
+    const targetSel = document.getElementById("targetEtfSelect");
+    const prevTarget = targetSel.value;
+
+    const codes = Object.keys(etfMeta);
+    dl.innerHTML = codes.map(c => `<option value="${c}">${c} ${etfMeta[c].name || ""}</option>`).join("");
+
+    targetSel.innerHTML = `<option value="PORTFOLIO">依目前持股比例推估</option>` +
+      codes.map(c => `<option value="${c}">單選 ${c}</option>`).join("");
+    if (prevTarget) targetSel.value = prevTarget;
+  }
+
+  function normalizeCodeInput(raw) {
+    return (raw || "").trim().toUpperCase().split(/\s+/)[0];
+  }
+
+  function adjustSlider(id, delta) {
+    const el = document.getElementById(id);
+    const min = parseFloat(el.min);
+    const max = parseFloat(el.max);
+    const step = parseFloat(el.step) || 1;
+    let next = parseFloat(el.value) + delta;
+    next = Math.min(max, Math.max(min, next));
+    const decimals = (step.toString().split('.')[1] || '').length;
+    el.value = next.toFixed(decimals);
+    calcRetire();
+  }
+
+  function saveState() {
+    localStorage.setItem("etf_v27_trades", JSON.stringify(trades));
+    localStorage.setItem("etf_v27_dca", JSON.stringify(dcaPlans));
+    localStorage.setItem("etf_v28_order", JSON.stringify(etfOrder));
+  }
+
+  function saveFeedUrl() {
+    feedUrl = document.getElementById("dataFeedUrl").value.trim();
+    localStorage.setItem("etf_v27_feed_url", feedUrl);
+  }
+
+  function flashSyncStatus(msg) {
+    const bar = document.getElementById("syncBar");
+    const textEl = document.getElementById("syncStatusText");
+    textEl.innerText = msg;
+    bar.classList.add("flash");
+    setTimeout(() => bar.classList.remove("flash"), 1400);
+  }
+
+  async function syncMarketData() {
+  const timeStr = new Date().toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const targetUrl = (typeof feedUrl !== "undefined" && feedUrl)
+    ? feedUrl
+    : "https://raw.githubusercontent.com/Grace-etf/etf-data/main/etf_data.json";
+
+  flashSyncStatus("正在同步雲端 JSON 資料...");
+  try {
+    const res = await fetch(targetUrl, { cache: "no-store" });
+    if (!res.ok) throw new Error("網路回應異常");
+    const remoteData = await res.json();
+
+    const normalizeDivs = (rawDivs) => {
+      if (!Array.isArray(rawDivs)) return [];
+      return rawDivs
+        .map(d => {
+          const val = Number(d.amt ?? d.amount ?? d.dividend ?? d.cashDividend ?? 0);
+          return {
+            date: d.date || d.exDate || d.ex_dividend_date || "",
+            amt: val,
+            amount: val
+          };
+        })
+        .filter(d => d.date && Number.isFinite(d.amt) && d.amt > 0);
+    };
+
+    Object.keys(remoteData).forEach(code => {
+      if (code === "updated_at") return;
+      const item = remoteData[code];
+      if (!item || typeof item !== "object") return;
+
+      const cleanDivs = normalizeDivs(item.divs);
+      if (!etfMeta[code]) {
+        etfMeta[code] = {
+          name: item.name || code,
+          price: Number(item.price) || 0,
+          irr: Number(item.irr) || 8.0,
+          divs: cleanDivs
+        };
+      } else {
+        if (item.name) etfMeta[code].name = item.name;
+        if (typeof item.price === "number") etfMeta[code].price = item.price;
+        if (cleanDivs.length > 0) etfMeta[code].divs = cleanDivs;
+        if (typeof item.irr === "number") etfMeta[code].irr = item.irr;
+      }
+    });
+
+    rebuildEtfOptions();
+    renderAll();
+    if (activeDetailCode) renderDetailPage(activeDetailCode);
+    flashSyncStatus(`已同步遠端 JSON（共 ${Object.keys(etfMeta).length} 檔 · ${timeStr}）`);
+  } catch (err) {
+    renderAll();
+    flashSyncStatus(`同步失敗，維持現有資料 (${timeStr})`);
+    alert("無法讀取該網址或 JSON 格式有誤，請確認網址為 raw.githubusercontent.com 且 JSON 語法正確。");
+  }
+}
+
+  function resetDemoData() {
+    if (!confirm("要將交易與定期定額資料還原為初始範例嗎？（你自行輸入的紀錄會被清除）")) return;
+    trades = JSON.parse(JSON.stringify(defaultTrades));
+    dcaPlans = JSON.parse(JSON.stringify(defaultDca));
+    etfOrder = [];
+    saveState();
+    renderAll();
+    renderDcaList();
+    flashSyncStatus("已還原為初始範例資料");
+  }
+
+  function toggleTheme() {
+    const body = document.body;
+    const btn = document.getElementById("themeBtn");
+    if (body.getAttribute("data-theme") === "dark") {
+      body.removeAttribute("data-theme");
+      btn.innerText = "🌙 深色";
+    } else {
+      body.setAttribute("data-theme", "dark");
+      btn.innerText = "☀️ 奶茶";
+    }
+  }
+
+  function switchTab(tab, el) {
+    activeDetailCode = null;
+    editingTradeId = null;
+    document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    if (el) el.classList.add('active');
+    if (tab === 'retire') calcRetire();
+    if (tab === 'add') renderDcaList();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function backToHome() {
+    activeDetailCode = null;
+    editingTradeId = null;
+    document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-home').classList.add('active');
+    document.getElementById('nav-home').classList.add('active');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function switchSubTab(type, el) {
+    document.querySelectorAll('#tab-add .sub-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('sub-single').style.display = type === 'single' ? 'block' : 'none';
+    document.getElementById('sub-dca').style.display = type === 'dca' ? 'block' : 'none';
+    if (type === 'dca') renderDcaList();
+  }
+
+  function setTradeSide(side) {
+    currentTradeSide = side;
+    document.getElementById("btnSideBuy").className = "side-btn" + (side === "buy" ? " buy-active" : "");
+    document.getElementById("btnSideSell").className = "side-btn" + (side === "sell" ? " sell-active" : "");
+    document.getElementById("lblTradeDate").innerText = side === "buy" ? "買進日期" : "賣出日期";
+    document.getElementById("lblTradeShares").innerText = side === "buy" ? "買進股數（1張 = 1,000股，支援零股）" : "賣出股數（1張 = 1,000股，支援零股）";
+    document.getElementById("sellTaxHint").style.display = side === "sell" ? "block" : "none";
+    const submitBtn = document.getElementById("btnSubmitTrade");
+    submitBtn.className = side === "buy" ? "btn-primary" : "btn-sell";
+    submitBtn.innerText = side === "buy" ? "儲存買進並自動計算除息" : "儲存賣出紀錄並計算損益";
+  }
+
+  function addShares(n) {
+    const input = document.getElementById("inShares");
+    input.value = (parseInt(input.value) || 0) + n;
+  }
+
+  function applyFeePreset(disc, minFee) {
+    document.getElementById("feeDiscount").value = disc;
+    document.getElementById("feeMin").value = minFee;
+    confirmFeeSettings();
+  }
+
+  function confirmFeeSettings() {
+    savedFeeCfg = {
+      optFee: document.getElementById("optFee").checked,
+      discount: parseFloat(document.getElementById("feeDiscount").value) || 2.8,
+      minFee: parseInt(document.getElementById("feeMin").value) || 0,
+      optNhi: document.getElementById("optNhi").checked
+    };
+    localStorage.setItem("etf_v28_fee_cfg", JSON.stringify(savedFeeCfg));
+    renderAll();
+    if (activeDetailCode) renderDetailPage(activeDetailCode);
+
+    const toast = document.getElementById("feeSavedToast");
+    toast.style.display = "block";
+    clearTimeout(window._feeToastTimer);
+    window._feeToastTimer = setTimeout(() => { toast.style.display = "none"; }, 2600);
+  }
+
+  function calcFee(rawAmt) {
+    if (!document.getElementById("optFee").checked) return 0;
+    const discount = (parseFloat(document.getElementById("feeDiscount").value) || 2.8) / 10;
+    const minFee = parseInt(document.getElementById("feeMin").value) || 0;
+    return Math.max(minFee, Math.floor(rawAmt * 0.001425 * discount));
+  }
+
+  function calcSellTax(rawAmt) {
+    if (!document.getElementById("optFee").checked) return 0;
+    return Math.floor(rawAmt * 0.001);
+  }
+
+  function addTrade() {
+    const code = normalizeCodeInput(document.getElementById("inCodeInput").value);
+    const date = document.getElementById("inDate").value;
+    const price = parseFloat(document.getElementById("inPrice").value);
+    const shares = parseInt(document.getElementById("inShares").value);
+    if (!code || !date || !price || !shares || shares <= 0) return alert("請完整填寫 ETF 代碼、日期、價格與股數！");
+
+    if (!etfMeta[code]) {
+      etfMeta[code] = { name: code, price: price, irr: 8.0, divs: [] };
+      rebuildEtfOptions();
+    }
+
+    if (currentTradeSide === "sell") {
+      let heldBefore = 0;
+      trades.forEach(t => {
+        if (t.code === code && t.date <= date) {
+          heldBefore += (t.side === "sell" ? -t.shares : t.shares);
+        }
+      });
+      if (shares > heldBefore) {
+        return alert(`賣出股數超過 ${date} 時持有的股數（當時持有 ${heldBefore.toLocaleString()} 股），請確認日期或股數！`);
+      }
+    }
+
+    trades.push({ id: Date.now(), side: currentTradeSide, code, date, price, shares });
+    if (!etfOrder.includes(code)) etfOrder.push(code);
+    saveState();
+    const actionLabel = currentTradeSide === "buy" ? "買進" : "賣出";
+    alert(`已新增 ${code} ${actionLabel} (${shares.toLocaleString()}股)！`);
+    renderAll();
+    switchTab('home', document.getElementById('nav-home'));
+  }
+
+  function startEditTrade(id) {
+    editingTradeId = id;
+    if (activeDetailCode) renderDetailPage(activeDetailCode);
+  }
+
+  function cancelEditTrade() {
+    editingTradeId = null;
+    if (activeDetailCode) renderDetailPage(activeDetailCode);
+  }
+
+  function saveEditedTrade(id, code) {
+    const side = document.getElementById(`editSide_${id}`).value;
+    const date = document.getElementById(`editDate_${id}`).value;
+    const price = parseFloat(document.getElementById(`editPrice_${id}`).value);
+    const shares = parseInt(document.getElementById(`editShares_${id}`).value);
+
+    if (!date || !price || !shares || shares <= 0) {
+      return alert("請完整填寫日期、成交價格與股數！");
+    }
+
+    // 驗證修改後該檔 ETF 在任一時間點不會出現負持股
+    const simulated = trades.map(t => t.id === id ? { ...t, side, date, price, shares } : t)
+      .filter(t => t.code === code)
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    let runningShares = 0;
+    for (const item of simulated) {
+      runningShares += (item.side === "sell" ? -item.shares : item.shares);
+      if (runningShares < 0) {
+        return alert(`修改後在 ${item.date} 會出現賣出大於持有股數的情況，請檢查日期或股數！`);
+      }
+    }
+
+    trades = trades.map(t => t.id === id ? { ...t, side, date, price, shares } : t);
+    editingTradeId = null;
+    saveState();
+    renderAll();
+    renderDetailPage(code);
+  }
+
+  function deleteTrade(id, code) {
+    if (!confirm("確定要刪除這筆交易紀錄嗎？")) return;
+    trades = trades.filter(t => t.id !== id);
+    if (editingTradeId === id) editingTradeId = null;
+    saveState();
+    renderAll();
+    if (window.latestSummary[code] && window.latestSummary[code].records.length > 0) {
+      renderDetailPage(code);
+    } else {
+      backToHome();
+    }
+  }
+
+  function toggleSortMode() {
+    isSortMode = !isSortMode;
+    const btn = document.getElementById("btnToggleSort");
+    btn.classList.toggle("active", isSortMode);
+    btn.innerText = isSortMode ? "✓ 完成排序" : "⇅ 調整順序";
+    renderAll();
+  }
+
+  function moveEtfOrder(code, direction, event) {
+    if (event) event.stopPropagation();
+    const idx = etfOrder.indexOf(code);
+    if (idx === -1) return;
+    const targetIdx = idx + direction;
+    if (targetIdx < 0 || targetIdx >= etfOrder.length) return;
+    const temp = etfOrder[idx];
+    etfOrder[idx] = etfOrder[targetIdx];
+    etfOrder[targetIdx] = temp;
+    saveState();
+    renderAll();
+  }
+
+  function addDcaPlan() {
+    const code = normalizeCodeInput(document.getElementById("dcaCodeInput").value);
+    const day = parseInt(document.getElementById("dcaDay").value);
+    const amount = parseInt(document.getElementById("dcaAmt").value);
+    if (!code || !day || !amount) return alert("請填寫 ETF 代碼、扣款日與金額");
+    dcaPlans.push({ id: Date.now(), code, day, amount });
+    saveState();
+    renderDcaList();
+  }
+
+  function renderDcaList() {
+    const el = document.getElementById("dcaList");
+    if (dcaPlans.length === 0) {
+      el.innerHTML = `<div style="font-size:12px; color:var(--subtext);">尚未設定定期定額排程</div>`;
+      return;
+    }
+    el.innerHTML = dcaPlans.map(p => `
+      <div class="dca-item">
+        <div><strong>${p.code}</strong> ｜ 每月 ${p.day} 號扣款 <strong>$${p.amount.toLocaleString()}</strong></div>
+        <button class="del-btn" onclick="dcaPlans = dcaPlans.filter(x=>x.id!==${p.id}); saveState(); renderDcaList();">刪除</button>
+      </div>
+    `).join("");
+  }
+
+  function runDcaNow() {
+    if (dcaPlans.length === 0) return alert("請先新增至少一筆定期定額排程！");
+    const today = new Date().toISOString().split('T')[0];
+    let msg = "⚡ 已模擬執行本月定期定額自動扣款：\n";
+    dcaPlans.forEach(p => {
+      const price = etfMeta[p.code]?.price || 25;
+      const boughtShares = Math.floor(p.amount / price);
+      if (boughtShares > 0) {
+        trades.push({ id: Date.now() + Math.random(), side: "buy", code: p.code, date: today, price, shares: boughtShares });
+        if (!etfOrder.includes(p.code)) etfOrder.push(p.code);
+        msg += `• ${p.code}：投入 $${p.amount.toLocaleString()} ÷ 現價 ${price} = 自動買進 ${boughtShares} 股\n`;
+      }
+    });
+    saveState();
+    alert(msg);
+    renderAll();
+    switchTab('home', document.getElementById('nav-home'));
+  }
+
+  function renderAll() {
+    const useNhi = document.getElementById("optNhi").checked;
+    const summary = {};
+    const sortedTrades = [...trades].sort((a, b) => a.date.localeCompare(b.date));
+
+    sortedTrades.forEach(t => {
+      const side = t.side || "buy";
+      if (!summary[t.code]) {
+        summary[t.code] = {
+          shares: 0,
+          remainingCost: 0,
+          totalBoughtCost: 0,
+          totalSoldNet: 0,
+          realizedProfit: 0,
+          div: 0,
+          divCurrentYear: 0,
+          nhiTotal: 0,
+          records: [],
+          divRecords: []
+        };
+      }
+      const s = summary[t.code];
+      const rawAmt = t.price * t.shares;
+      const fee = calcFee(rawAmt);
+
+      if (side === "buy") {
+        const total = rawAmt + fee;
+        s.shares += t.shares;
+        s.remainingCost += total;
+        s.totalBoughtCost += total;
+        s.records.push({ ...t, side: "buy", fee, tax: 0, total });
+      } else {
+        const tax = calcSellTax(rawAmt);
+        const netProceeds = rawAmt - fee - tax;
+        const avgCostPerShare = s.shares > 0 ? (s.remainingCost / s.shares) : 0;
+        const costBasisSold = avgCostPerShare * t.shares;
+        const tradeRealized = netProceeds - costBasisSold;
+
+        s.shares = Math.max(0, s.shares - t.shares);
+        s.remainingCost = Math.max(0, s.remainingCost - costBasisSold);
+        s.totalSoldNet += netProceeds;
+        s.realizedProfit += tradeRealized;
+        s.records.push({ ...t, side: "sell", fee, tax, total: netProceeds, tradeRealized });
+      }
+    });
+
+    Object.keys(summary).forEach(code => {
+      const s = summary[code];
+      const meta = etfMeta[code] || { price: 0, irr: 8.0, divs: [] };
+      (meta.divs || []).forEach(d => {
+        let eligibleShares = 0;
+        sortedTrades.forEach(t => {
+          if (t.code === code) {
+            const side = t.side || "buy";
+            if (side === "buy" && t.date < d.date) eligibleShares += t.shares;
+            if (side === "sell" && t.date <= d.date) eligibleShares -= t.shares;
+          }
+        });
+        if (eligibleShares > 0) {
+          const rawPayout = Math.round(d.amt * eligibleShares);
+          const nhiCut = (useNhi && rawPayout >= 20000) ? Math.floor(rawPayout * 0.0211) : 0;
+          const netPayout = rawPayout - nhiCut;
+          s.div += netPayout;
+          s.nhiTotal += nhiCut;
+          if (d.date && d.date.startsWith(TARGET_YEAR)) {
+            s.divCurrentYear += netPayout;
+          }
+          s.divRecords.push({ exDate: d.date, perShare: d.amt, shares: eligibleShares, netPayout, nhiCut });
+        }
+      });
+    });
+
+    window.latestSummary = summary;
+    let totalVal = 0, totalActiveCost = 0, totalDiv = 0, totalYearDiv = 0, totalLifetimeProfit = 0, totalLifetimeInvested = 0, weightedIrrSum = 0;
+    const listEl = document.getElementById("etfList");
+    const closedListEl = document.getElementById("closedEtfList");
+    listEl.innerHTML = "";
+    closedListEl.innerHTML = "";
+    currentWeights = {};
+    let hasClosed = false;
+
+    Object.keys(summary).forEach(code => {
+      const s = summary[code];
+      const meta = etfMeta[code] || { price: 0, irr: 8.0 };
+      const val = s.shares * meta.price;
+      const lifetimeProfit = (val + s.totalSoldNet + s.div) - s.totalBoughtCost;
+
+      totalVal += val;
+      totalActiveCost += s.remainingCost;
+      totalDiv += s.div;
+      totalYearDiv += s.divCurrentYear;
+      totalLifetimeProfit += lifetimeProfit;
+      totalLifetimeInvested += s.totalBoughtCost;
+      if (s.shares > 0) weightedIrrSum += val * meta.irr;
+    });
+
+    // 同步維護持有中 ETF 的自訂顯示順序
+    const activeCodesRaw = Object.keys(summary).filter(c => summary[c].shares > 0);
+    etfOrder = etfOrder.filter(c => activeCodesRaw.includes(c));
+    activeCodesRaw.forEach(c => { if (!etfOrder.includes(c)) etfOrder.push(c); });
+
+    etfOrder.forEach((code, idx) => {
+      const s = summary[code];
+      const meta = etfMeta[code] || { price: 0, irr: 8.0 };
+      const val = s.shares * meta.price;
+      const lifetimeProfit = (val + s.totalSoldNet + s.div) - s.totalBoughtCost;
+      const lifetimePct = s.totalBoughtCost > 0 ? ((lifetimeProfit / s.totalBoughtCost) * 100).toFixed(1) : "0.0";
+
+      currentWeights[code] = totalVal > 0 ? (val / totalVal) : 0;
+      const zeroCostPct = s.remainingCost > 0 ? Math.min(100, Math.round((s.div / s.remainingCost) * 100)) : 100;
+      const lotsDisplay = (s.shares / 1000).toFixed(s.shares % 1000 === 0 ? 0 : 2);
+      const profitClass = lifetimeProfit >= 0 ? "profit-pos" : "profit-neg";
+
+      const sortBtnsHtml = isSortMode ? `
+        <div class="sort-controls" onclick="event.stopPropagation()">
+          <button type="button" class="sort-arrow-btn" ${idx === 0 ? "disabled" : ""} onclick="moveEtfOrder('${code}', -1, event)" title="上移">↑</button>
+          <button type="button" class="sort-arrow-btn" ${idx === etfOrder.length - 1 ? "disabled" : ""} onclick="moveEtfOrder('${code}', 1, event)" title="下移">↓</button>
+        </div>
+      ` : "";
+
+      listEl.innerHTML += `
+        <div class="etf-item" onclick="openDetailPage('${code}')">
+          <div class="etf-main-left">
+            ${sortBtnsHtml}
+            <div>
+              <div class="etf-code">${code} <span class="etf-price-tag">現價 $${meta.price}</span> <span class="etf-shares">${lotsDisplay}張</span></div>
+              <div class="etf-sub">領息 $${Math.round(s.div).toLocaleString()} ｜ 含息報酬 ${lifetimePct >= 0 ? '+' : ''}${lifetimePct}% ｜ 年化 ${meta.irr}%</div>
+            </div>
+          </div>
+          <div class="etf-right">
+            <div class="${profitClass}">${lifetimeProfit >= 0 ? '+' : ''}$${Math.round(lifetimeProfit).toLocaleString()}</div>
+            <div class="etf-sub">零成本 ${zeroCostPct}%</div>
+            <div class="progress-bg"><div class="progress-fill" style="width:${zeroCostPct}%"></div></div>
+          </div>
+        </div>
+      `;
+    });
+
+    if (etfOrder.length === 0) {
+      listEl.innerHTML = `<div style="padding:18px 0; text-align:center; color:var(--subtext); font-size:13px;">尚無持有中 ETF，請至「交易與定投」新增買進紀錄</div>`;
+    }
+
+    // 已清倉歷史清單
+    Object.keys(summary).forEach(code => {
+      const s = summary[code];
+      if (s.shares === 0 && s.records.length > 0) {
+        hasClosed = true;
+        const lifetimeProfit = (s.totalSoldNet + s.div) - s.totalBoughtCost;
+        const lifetimePct = s.totalBoughtCost > 0 ? ((lifetimeProfit / s.totalBoughtCost) * 100).toFixed(1) : "0.0";
+        const profitClass = lifetimeProfit >= 0 ? "profit-pos" : "profit-neg";
+
+        closedListEl.innerHTML += `
+          <div class="etf-item" onclick="openDetailPage('${code}')">
+            <div>
+              <div class="etf-code">${code} <span class="etf-closed-tag">已清倉 0張</span></div>
+              <div class="etf-sub">曾領息 $${Math.round(s.div).toLocaleString()} ｜ 總報酬率 ${lifetimePct >= 0 ? '+' : ''}${lifetimePct}%</div>
+            </div>
+            <div class="etf-right">
+              <div class="${profitClass}">${lifetimeProfit >= 0 ? '+' : ''}$${Math.round(lifetimeProfit).toLocaleString()}</div>
+              <div class="etf-sub">已實現含息損益</div>
+            </div>
+          </div>
+        `;
+      }
+    });
+
+    document.getElementById("closedCard").style.display = hasClosed ? "block" : "none";
+
+    currentTotalValue = totalVal;
+    currentPortfolioIrr = totalVal > 0 ? (weightedIrrSum / totalVal).toFixed(1) : 8.5;
+    const returnPct = totalLifetimeInvested > 0 ? ((totalLifetimeProfit / totalLifetimeInvested) * 100).toFixed(1) : "0.0";
+
+    // 當年度（2026）平均月領息
+    document.getElementById("monthlyDiv").innerText = "$" + Math.round(totalYearDiv / 12).toLocaleString();
+    document.getElementById("currentYearDivNote").innerText = `${TARGET_YEAR} 年度合計領息：$${Math.round(totalYearDiv).toLocaleString()}`;
+    document.getElementById("avgIrrBadge").innerText = `組合年化 IRR ${currentPortfolioIrr}%`;
+    document.getElementById("totalCost").innerText = "$" + Math.round(totalActiveCost).toLocaleString();
+    document.getElementById("totalValue").innerText = "$" + Math.round(totalVal).toLocaleString();
+    document.getElementById("totalDiv").innerText = "$" + Math.round(totalDiv).toLocaleString();
+    document.getElementById("totalReturn").innerText = `${totalLifetimeProfit >= 0 ? '+' : ''}$${Math.round(totalLifetimeProfit).toLocaleString()} (${returnPct}%)`;
+
+    document.getElementById("inIrr").value = currentPortfolioIrr;
+    calcRetire();
+  }
+
+  function openDetailPage(code) {
+    activeDetailCode = code;
+    editingTradeId = null;
+    renderDetailPage(code);
+    document.querySelectorAll('.container').forEach(c => c.classList.remove('active'));
+    document.getElementById('tab-detail').classList.add('active');
+    switchDetailTab('buy');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderDetailPage(code) {
+    const s = window.latestSummary[code];
+    if (!s) return;
+    const meta = etfMeta[code] || { name: "", price: 0 };
+    const totalLots = (s.shares / 1000).toFixed(s.shares % 1000 === 0 ? 0 : 2);
+
+    document.getElementById("detailTitle").innerText = `${code} ${meta.name}`;
+    document.getElementById("detailSubtitle").innerText = s.shares > 0
+      ? `目前持有 ${totalLots} 張（${s.shares.toLocaleString()} 股）`
+      : `目前持有 0 張（已全數賣出清倉）`;
+    document.getElementById("detailCurrentPrice").innerText = `現價 $${meta.price}`;
+
+    document.getElementById("detailBuyList").innerHTML = s.records.map(r => {
+      const lotsText = (r.shares / 1000).toFixed(r.shares % 1000 === 0 ? 0 : 2);
+      const isBuy = r.side === "buy";
+      const badgeHtml = isBuy
+        ? `<span class="badge-buy">買進</span>`
+        : `<span class="badge-sell">賣出</span>`;
+      const feeNote = isBuy
+        ? `含手續費 $${r.fee}`
+        : `已扣手續費 $${r.fee} ＋ 證交稅 $${r.tax}`;
+
+      const editFormHtml = (editingTradeId === r.id) ? `
+        <div class="inline-edit-box">
+          <div class="grid-2" style="margin-bottom:8px;">
+            <div>
+              <label style="font-size:11px;">交易方向</label>
+              <select id="editSide_${r.id}">
+                <option value="buy" ${isBuy ? "selected" : ""}>買進</option>
+                <option value="sell" ${!isBuy ? "selected" : ""}>賣出</option>
+              </select>
+            </div>
+            <div>
+              <label style="font-size:11px;">交易日期</label>
+              <input type="date" id="editDate_${r.id}" value="${r.date}">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div>
+              <label style="font-size:11px;">成交價格（元）</label>
+              <input type="number" step="0.01" id="editPrice_${r.id}" value="${r.price}">
+            </div>
+            <div>
+              <label style="font-size:11px;">股數（1張=1000股）</label>
+              <input type="number" min="1" id="editShares_${r.id}" value="${r.shares}">
+            </div>
+          </div>
+          <div class="inline-edit-actions">
+            <button type="button" class="btn-sm-save" onclick="saveEditedTrade(${r.id}, '${code}')">✓ 儲存修改</button>
+            <button type="button" class="btn-sm-cancel" onclick="cancelEditTrade()">取消</button>
+          </div>
+        </div>
+      ` : "";
+
+      return `
+        <div class="detail-card-row">
+          <div class="detail-top">
+            <div style="display:flex; align-items:center; gap:6px;">${badgeHtml} <strong>交易日期：${r.date}</strong></div>
+            <div>
+              <button class="edit-btn" onclick="startEditTrade(${r.id})">修改</button>
+              <button class="del-btn" onclick="deleteTrade(${r.id}, '${code}')">刪除</button>
+            </div>
+          </div>
+          <div class="detail-meta-grid">
+            <div>
+              <div class="detail-meta-label">${isBuy ? '買進張數' : '賣出張數'}（股數）</div>
+              <div class="detail-meta-val">${lotsText} 張 (${r.shares.toLocaleString()}股)</div>
+            </div>
+            <div>
+              <div class="detail-meta-label">成交價格</div>
+              <div class="detail-meta-val">$${r.price}</div>
+            </div>
+            <div>
+              <div class="detail-meta-label">${isBuy ? '當筆買進總價' : '當筆賣出實拿'}</div>
+              <div class="detail-meta-val" style="color:var(--primary);">$${Math.round(r.total).toLocaleString()}</div>
+            </div>
+          </div>
+          <div style="font-size:11px; color:var(--subtext); margin-top:4px;">${feeNote}</div>
+          ${editFormHtml}
+        </div>
+      `;
+    }).join("");
+
+    // 自動算息明細上方加上「持有至今合計領息」摘要條
+    const divBannerHtml = `
+      <div class="div-total-banner">
+        <div>
+          <div class="div-total-label">持有至今合計領息（稅後實領）</div>
+          <div style="font-size:11px; color:var(--subtext); margin-top:2px;">
+            共 ${s.divRecords.length} 次配息${s.nhiTotal > 0 ? `（累計扣二代健保 $${s.nhiTotal.toLocaleString()}）` : ""}
+          </div>
+        </div>
+        <div class="div-total-val">$${Math.round(s.div).toLocaleString()}</div>
+      </div>
+    `;
+
+    const divRowsHtml = s.divRecords.length === 0
+      ? `<div style="padding:20px 0; text-align:center; color:var(--subtext); font-size:13px;">目前資料庫在買進日期之後尚無除息紀錄</div>`
+      : s.divRecords.map(d => `
+        <div class="detail-card-row">
+          <div class="detail-top">
+            <div>
+              <strong>除息日 ${d.exDate}</strong> ｜ 每股配 $${d.perShare}<br>
+              <span style="color:var(--subtext); font-size:11px;">除息前持有 ${d.shares.toLocaleString()} 股 ${d.nhiCut > 0 ? `(已扣二代健保 $${d.nhiCut})` : ''}</span>
+            </div>
+            <div class="profit-pos">+$${d.netPayout.toLocaleString()}</div>
+          </div>
+        </div>
+      `).join("");
+
+    document.getElementById("detailDivList").innerHTML = divBannerHtml + divRowsHtml;
+  }
+
+  function switchDetailTab(tab) {
+    document.getElementById("dTabBuy").classList.toggle("active", tab === 'buy');
+    document.getElementById("dTabDiv").classList.toggle("active", tab === 'div');
+    document.getElementById("detailBuyList").style.display = tab === 'buy' ? 'block' : 'none';
+    document.getElementById("detailDivList").style.display = tab === 'div' ? 'block' : 'none';
+  }
+
+  function calcRetire() {
+    const age = parseInt(document.getElementById("inAge").value);
+    const targetAge = parseInt(document.getElementById("inTargetAge").value);
+    const goalMonthly = parseInt(document.getElementById("inGoal").value);
+    const monthlyAdd = parseInt(document.getElementById("inMonthlyAdd").value);
+    const irr = parseFloat(document.getElementById("inIrr").value) / 100;
+    const crashPct = parseInt(document.getElementById("inCrash").value) / 100;
+    const divCutPct = crashPct * 0.5;
+
+    document.getElementById("lblAge").innerText = age;
+    document.getElementById("lblTargetAge").innerText = targetAge;
+    document.getElementById("lblGoal").innerText = goalMonthly.toLocaleString();
+    document.getElementById("lblMonthlyAdd").innerText = monthlyAdd.toLocaleString();
+    document.getElementById("lblIrr").innerText = (irr * 100).toFixed(1);
+    document.getElementById("lblCrash").innerText = Math.round(crashPct * 100);
+    document.getElementById("lblDivCut").innerText = Math.round(divCutPct * 100);
+
+    const targetCapital = (goalMonthly * 12) / 0.068;
+    const estCurrentMonthly = (currentTotalValue * 0.068) / 12;
+    const progressPct = Math.min(100, Math.round((estCurrentMonthly / goalMonthly) * 100));
+
+    let simCap = currentTotalValue;
+    let years = 0;
+    while (simCap < targetCapital && years < 50) {
+      simCap = simCap * (1 + irr) + (monthlyAdd * 12);
+      years++;
+    }
+    const reachAge = age + years;
+
+    let statusText = "";
+    if (currentTotalValue >= targetCapital) {
+      statusText = `<strong style="color:var(--primary);">🎉 以目前資產推估已達目標月領息（${age} 歲），可安心享受被動現金流！</strong>`;
+    } else if (age >= targetAge) {
+      statusText = `<strong style="color:var(--accent);">🌱 目前 ${age} 歲，預估被動月領息約 $${Math.round(estCurrentMonthly).toLocaleString()}（達目標 ${progressPct}%），仍處於累積階段；依目前投入推估約需 ${years} 年（約 ${reachAge} 歲）補足缺口。</strong>`;
+    } else if (reachAge <= targetAge) {
+      statusText = `<strong style="color:var(--primary);">🎉 恭喜！照此進度 ${reachAge} 歲即可達標（比目標 ${targetAge} 歲提早 ${targetAge - reachAge} 年）！</strong>`;
+    } else {
+      statusText = `<strong style="color:var(--accent);">⏳ 預計 ${reachAge} 歲達標（距離 ${targetAge} 歲目標還差 ${reachAge - targetAge} 年；目前現金流進度 ${progressPct}%）</strong>`;
+    }
+
+    document.getElementById("retireSummary").innerHTML = `
+      <div style="font-size:13px;">達成月領 $${goalMonthly.toLocaleString()} 所需總資產：<strong>$${Math.round(targetCapital/10000).toLocaleString()} 萬</strong></div>
+      <div style="margin-top:4px; font-size:14px;">${statusText}</div>
+    `;
+
+    const refMode = document.getElementById("targetEtfSelect").value;
+    const gapMoney = Math.max(0, targetCapital - currentTotalValue);
+    if (gapMoney === 0) {
+      document.getElementById("lotsGapText").innerHTML = `🎉 你的目前總資產已達目標，無需再額外累積張數！`;
+    } else if (refMode === "PORTFOLIO") {
+      const codes = Object.keys(currentWeights);
+      if (codes.length === 0) {
+        document.getElementById("lotsGapText").innerHTML = `尚缺 <strong>$${Math.round(gapMoney/10000).toLocaleString()} 萬</strong>，新增持股後可依比例推算張數。`;
+      } else {
+        const items = codes.map(c => {
+          const allocMoney = gapMoney * currentWeights[c];
+          const price = etfMeta[c]?.price || 25;
+          const lots = Math.ceil(allocMoney / (price * 1000));
+          return `<strong>${c}</strong> 約 <strong>${lots}</strong> 張`;
+        }).join("、");
+        document.getElementById("lotsGapText").innerHTML = `距離目標還差 <strong>$${Math.round(gapMoney/10000).toLocaleString()} 萬</strong>；依目前持股比例推估，大約還需再補：${items}。`;
+      }
+    } else {
+      const refMeta = etfMeta[refMode] || { price: 25 };
+      const neededLots = Math.ceil(gapMoney / (refMeta.price * 1000));
+      document.getElementById("lotsGapText").innerHTML = `距離目標還差 <strong>$${Math.round(gapMoney/10000).toLocaleString()} 萬</strong>；若全數投入 <strong>${refMode}</strong>（現價 ${refMeta.price} 元），大約還需再累積 <strong style="color:var(--primary); font-size:15px;">${neededLots} 張</strong>。`;
+    }
+
+    const crashedVal = currentTotalValue * (1 - crashPct);
+    const crashedMonthly = estCurrentMonthly * (1 - divCutPct);
+    document.getElementById("crashResult").innerHTML = `
+      若發生 <strong>-${Math.round(crashPct*100)}%</strong> 股災（配息同步縮水 <strong>-${Math.round(divCutPct*100)}%</strong>）：<br>
+      • 總資產將從 $${Math.round(currentTotalValue/10000)}萬 縮水至 <strong>$${Math.round(crashedVal/10000)}萬</strong><br>
+      • 每月領息將從 $${Math.round(estCurrentMonthly).toLocaleString()} 元 降至 <strong>$${Math.round(crashedMonthly).toLocaleString()} 元</strong>
+    `;
+  }
+
+  rebuildEtfOptions();
+  renderAll();
+  if (typeof syncMarketData === "function") syncMarketData();
+</script>
+</body>
+</html>

@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -145,17 +146,18 @@
   .nav-btn { background: none; border: none; color: var(--subtext); font-size: 12px; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; font-weight: 700; }
   .nav-btn.active { color: var(--primary); }
   .nav-icon { font-size: 20px; }
-@media (max-width: 600px) {
-  .form-row, .grid-2, .flex-row, [class*="row"], [class*="grid"] {
-    flex-wrap: wrap !important;
-    grid-template-columns: 1fr !important;
-  }
-  input, select, button {
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    touch-action: manipulation;
-  }
+/* 只修正 iOS 日期框凸出與按鈕防放大，保留原本左右並排 */
+input, select, button {
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+input[type="date"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
 }
 </style>
 </head>

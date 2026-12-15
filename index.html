@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-TW">
 <head>
@@ -163,8 +164,19 @@ nav {
   bottom: 14px !important;
 }
 
+nav::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 14px;
+  background: var(--card, #ffffff);
+  pointer-events: none;
+}
+
 .container {
-  padding-bottom: 96px !important;
+  padding-bottom: 108px !important;
 }
 </style>
 </head>
